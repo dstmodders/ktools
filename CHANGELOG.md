@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
+- Exclude PNG date and time chunks from outputs
 - Fix compilation with MinGW on Windows
 - Fix compilation with libc++
 - Fix big-endian and little-endian detection for some architectures

@@ -238,6 +238,7 @@ static void sanitize_output_png(Magick::Image &img) {
 
     // png color type 6 means RGBA
     img.defineValue("png", "color-type", "6");
+    img.defineValue("png", "exclude-chunks", "date,time");
 }
 
 static void perform_SCML_conversion(const Compat::Path &output_path,

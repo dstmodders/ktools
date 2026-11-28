@@ -263,6 +263,7 @@ class write : public unary_operation_t {
         if (p.hasExtension("png")) {
             img.magick("png");
             img.defineValue("png", "color-type", "6");
+            img.defineValue("png", "exclude-chunks", "date,time");
         }
     }
 
