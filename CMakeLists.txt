@@ -191,13 +191,8 @@ set(LIBKTOOL_INCLUDE_DIRS ${COMMON_INCLUDE_DIRS})
 link_directories(${LINK_DIRS})
 
 # add_executable(<name> [WIN32] [MACOSX_BUNDLE] ...
-if(NOT WIN32)
-  add_executable(ktech ${ktech_SOURCES} ${ktech_HEADERS})
-  add_executable(krane ${krane_SOURCES} ${krane_HEADERS})
-else()
-  add_executable(ktech WIN32 ${ktech_SOURCES} ${ktech_HEADERS})
-  add_executable(krane WIN32 ${krane_SOURCES} ${krane_HEADERS})
-endif()
+add_executable(ktech ${ktech_SOURCES} ${ktech_HEADERS})
+add_executable(krane ${krane_SOURCES} ${krane_HEADERS})
 add_library(ktool_common STATIC ${ktool_common_SOURCES} ${ktool_common_HEADERS})
 
 target_link_libraries(ktech ${KTECH_LIBS})
