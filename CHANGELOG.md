@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- Add support for standalone binary builds
+
 ### Changed
 
 - Bump [Boost.Endian] library from 1.54.0 to 1.80.0
