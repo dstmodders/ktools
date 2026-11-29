@@ -1,2 +1,5 @@
 /.pnpm-store/
+/build/
+/deps/
 /pnpm-lock.yaml
+/releases/

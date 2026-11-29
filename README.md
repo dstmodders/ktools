@@ -22,6 +22,7 @@ and the space following it should not be typed.
 - [ktech](#ktech)
 - [krane](#krane)
 - [Docker](#docker)
+- [Standalone binaries](#standalone-binaries)
 - [INSTALLATION FROM SOURCE](#installation-from-source)
   - [Linux](#linux)
   - [macOS](#macos)
@@ -252,6 +253,80 @@ $ docker run --rm -v "$(pwd):/data/" dstmodders/ktools ktech --version
 
 To learn more, consider checking out the
 following [Usage](https://github.com/dstmodders/docker-ktools#usage) section.
+
+## Standalone binaries
+
+`bin/build.sh` builds standalone `ktech` and `krane` executables with statically
+linked third-party dependencies, including ImageMagick and `libzip`. Linux and
+Windows builds run in Docker containers; macOS builds use the native Apple
+toolchain.
+
+```shell
+$ ./bin/build.sh --target linux-amd64 --target linux-arm64 \
+  --target windows-amd64 --target windows-arm64
+$ ./bin/build.sh --target macos-arm64
+$ ./bin/build.sh --clean --target linux-amd64
+$ ./bin/build.sh --force --target linux-amd64
+$ ./bin/build.sh --clean --force --target linux-amd64
+$ ./bin/build.sh --smoke --target linux-amd64
+```
+
+Without `--target`, macOS builds only the native macOS target, while Linux hosts
+default to Linux amd64/arm64 and Windows amd64/arm64. Use a separate Intel Mac
+for `macos-x86_64` and Apple silicon Mac for `macos-arm64`; macOS binaries
+cannot be produced by Linux containers. `--target all` requests the full Linux
+and Windows target set and, on macOS, the native macOS target as well; those
+Linux and Windows targets require Docker.
+
+Windows amd64 cross-compiles with MinGW GCC; Windows ARM64 uses the pinned,
+SHA-256-verified LLVM-MinGW UCRT toolchain. Both targets build inside Docker
+containers, and the Windows ARM64 executables are checked for PE architecture
+and non-system DLL imports.
+
+Each target writes `ktech` and `krane` under `releases/<target>/`. By default,
+existing output files are never replaced. Pass `--force` (or `-f`) to replace
+existing regular binaries for selected targets after the new binaries pass their
+build checks; symlinks and other non-regular output paths are refused. Other
+files in the output directory are preserved. `--clean` (or `-c`) only removes
+selected dependency caches and does not permit output replacement. If binaries
+already exist, a clean-only build refuses before removing any caches; combine
+`--clean --force` to rebuild dependencies and replace binaries. Pass `--smoke`
+(or `-s`) on linux/macOS targets to run post-build PNG/TEX/zip smoke tests
+before publish; otherwise run `PATH=releases/<target>:$PATH pnpm test` (or `bash
+test/run.sh`) yourself. Linux and Windows dependencies use isolated caches under
+`deps/ktools-single-build-v2/`; macOS uses the fresh, platform-specific cache
+root `deps/ktools-single-build-macos-v2/` so retries do not reuse older libzip
+builds. The macOS build also checks cached `libzip.a` archives for unresolved
+optional codec symbols before linking and stops with an actionable error if it
+finds any. Unless `--clean` is used, existing caches are preserved; unless
+`--force` is used, existing output files are preserved. If the check rejects a
+cached archive, move that target's cache directory aside to preserve it, then
+rerun the build to create a fresh cache. Pass `--clean` (or `-c`) to remove
+dependency caches for the selected targets before rebuilding; without
+`--target`, this applies to the host's default targets described above. Clean
+removes cached downloads, toolchains, and built dependencies, but leaves other
+targets' caches untouched. The script validates cache ownership and all selected
+output paths before removing anything; previously published binaries remain
+intact if building or optional smoke tests fail. Forced replacement is atomic
+per binary, not as a transaction across both binaries. Linux and Windows
+binaries have no bundled third-party shared-library requirements; macOS binaries
+use macOS system libraries, as required by that platform. On Linux, glibc
+name-service lookups may still load system libraries at runtime.
+
+Linux builds need Docker with amd64 and arm64 container support. Windows builds
+cross-compile inside Docker; Windows ARM64 additionally downloads the pinned
+LLVM-MinGW toolchain. macOS builds need Xcode Command Line Tools, CMake,
+Autoconf, Automake, libtool, `pkg-config`, Git, `curl`, `xz`, and Python 3. All
+builds need network access to download the pinned dependencies.
+
+The standalone ImageMagick build includes PNG and JPEG support, but disables
+most optional format delegates.
+
+Standalone `libzip` supports stored and Deflate-compressed ZIP entries. Optional
+BZip2, LZMA/XZ, Zstandard, and TLS backends are disabled so the static library
+does not acquire unresolved dependencies on host-installed codecs or TLS
+libraries. ZIP entries using those optional compression methods are not
+supported by these binaries.
 
 ## INSTALLATION FROM SOURCE
 
