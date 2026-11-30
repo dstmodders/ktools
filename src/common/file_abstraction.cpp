@@ -1,5 +1,7 @@
 #include "file_abstraction.hpp"
 
+#include <climits>
+
 using namespace std;
 
 #if defined(HAVE_LIBZIP)
@@ -28,17 +30,23 @@ typedef std::strstream myistringstream;
 #endif
 
 namespace {
-// Owns the buffer.
+#if defined(HAVE_SSTREAM)
+class bufferstream : public myistringstream {
+  public:
+    explicit bufferstream(const std::string &contents)
+        : myistringstream(contents) {}
+};
+#else
 class bufferstream : public myistringstream {
     char *buf;
 
   public:
-    bufferstream(char *_buf, size_t len) : buf(_buf) {
-        rdbuf()->pubsetbuf(buf, len);
-    }
+    bufferstream(char *_buf, size_t len)
+        : myistringstream(_buf, static_cast<int>(len), ios::in), buf(_buf) {}
 
-    virtual ~bufferstream() { delete buf; }
+    virtual ~bufferstream() { delete[] buf; }
 };
+#endif
 } // namespace
 
 using namespace KTools;
@@ -143,23 +151,6 @@ class ZipFile {
     struct zip_file *get() const { return f; }
 };
 
-class CharBuffer {
-    char *buf;
-
-    CharBuffer(const CharBuffer &);
-    CharBuffer &operator=(const CharBuffer &);
-
-  public:
-    explicit CharBuffer(char *_buf) : buf(_buf) {}
-    ~CharBuffer() { delete[] buf; }
-
-    char *get() const { return buf; }
-    char *release() {
-        char *tmp = buf;
-        buf = NULL;
-        return tmp;
-    }
-};
 } // namespace
 
 static istream *zip_open_in(vd_t d, p_t p, io_mode mode) {
@@ -184,11 +175,17 @@ static istream *zip_open_in(vd_t d, p_t p, io_mode mode) {
     }
 
     struct zip_stat entry_info;
+    zip_stat_init(&entry_info);
 
     if (zip_stat_index(z.get(), idx, 0, &entry_info) != 0) {
         string zerr = zip_strerror(z.get());
         throw KToolsError("Failed to stat " + entrypath + " in " + zippath +
                           ": " + zerr);
+    }
+
+    if ((entry_info.valid & ZIP_STAT_SIZE) == 0) {
+        throw KToolsError("Failed to determine size of " + entrypath + " in " +
+                          zippath);
     }
 
     struct zip_file *entry_raw =
@@ -200,18 +197,53 @@ static istream *zip_open_in(vd_t d, p_t p, io_mode mode) {
     }
     ZipFile entry(entry_raw);
 
-    CharBuffer buffer(new char[entry_info.size]);
+    string contents;
+    if (entry_info.size > static_cast<zip_uint64_t>(contents.max_size())) {
+        throw KToolsError("File " + entrypath + " in " + zippath +
+                          " is too large to read");
+    }
+    contents.reserve(static_cast<string::size_type>(entry_info.size));
 
-    const zip_int64_t read_cnt =
-        zip_fread(entry.get(), buffer.get(), entry_info.size);
+    char buffer[16384];
+    zip_uint64_t bytes_read = 0;
+    while (bytes_read < entry_info.size) {
+        zip_uint64_t bytes_to_read = entry_info.size - bytes_read;
+        if (bytes_to_read > sizeof(buffer)) {
+            bytes_to_read = sizeof(buffer);
+        }
 
-    if (read_cnt < 0) {
-        string zerr = zip_file_strerror(entry.get());
-        throw KToolsError("Failed to read contents of " + entrypath + " in " +
-                          zippath + ": " + zerr);
+        const zip_int64_t read_cnt =
+            zip_fread(entry.get(), buffer, bytes_to_read);
+        if (read_cnt < 0) {
+            string zerr = zip_file_strerror(entry.get());
+            throw KToolsError("Failed to read contents of " + entrypath +
+                              " in " + zippath + ": " + zerr);
+        }
+        if (read_cnt == 0) {
+            throw KToolsError("Unexpected end of contents for " + entrypath +
+                              " in " + zippath);
+        }
+
+        contents.append(buffer, static_cast<string::size_type>(read_cnt));
+        bytes_read += static_cast<zip_uint64_t>(read_cnt);
     }
 
-    return new bufferstream(buffer.release(), size_t(read_cnt));
+#if defined(HAVE_SSTREAM)
+    return new bufferstream(contents);
+#else
+    if (contents.size() > static_cast<size_t>(INT_MAX)) {
+        throw KToolsError("File " + entrypath + " in " + zippath +
+                          " is too large to read");
+    }
+    char *stream_buffer = new char[contents.empty() ? 1 : contents.size()];
+    contents.copy(stream_buffer, contents.size());
+    try {
+        return new bufferstream(stream_buffer, contents.size());
+    } catch (...) {
+        delete[] stream_buffer;
+        throw;
+    }
+#endif
 }
 #else
 static const VirtualDirectory::in_handler_t zip_open_in = unsupported_handler;

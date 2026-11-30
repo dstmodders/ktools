@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - Fix big-endian and little-endian detection for some architectures
 - Fix missing console output for Windows builds
 - Fix resource leaks in ZIP entry reading
+- Fix standalone smoke for deflated zip inputs
 
 ## [4.5.1] - 2021-09-15
 
